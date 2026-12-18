@@ -94,7 +94,7 @@ def build_test_env(**overrides) -> TestEnv:
         tenant_a = UUID(str(base["demo_tenant_id"]))
         token_a = str(base["demo_token"])
         token_a_reader = token_a
-    settings = Settings(**base)
+    settings = Settings(**base, _env_file=None)
     registry = build_registry(settings, overrides=registry_overrides)
     runtime = build_runtime(settings, registry=registry)
     bootstrap_runtime(runtime)

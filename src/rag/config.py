@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -110,6 +110,13 @@ class Settings(BaseSettings):
 
     fixtures_dir: str = "tests/fixtures"
     eval_report_path: str = "artifacts/eval/eval_report.json"
+
+    @field_validator("embedding_dimensions", mode="before")
+    @classmethod
+    def _blank_embedding_dimensions(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @model_validator(mode="after")
     def _validate(self) -> Settings:
