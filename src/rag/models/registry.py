@@ -10,9 +10,10 @@ from rag.models.embeddings import (
     FixtureDenseEncoder,
     FixtureSparseEncoder,
     FlagEmbeddingDenseEncoder,
+    OpenAICompatibleDenseEncoder,
 )
 from rag.models.llm import FixtureProvider, LLMProvider, OpenAICompatibleProvider
-from rag.models.rerank import FixtureReranker, FlagEmbeddingReranker
+from rag.models.rerank import FixtureReranker, FlagEmbeddingReranker, OpenAICompatibleReranker
 from rag.models.visual import ColPaliVisualEncoder, FixtureVisualEncoder
 
 
@@ -53,6 +54,21 @@ def build_registry(
 
     if settings.embedding_backend == "fixture":
         components["dense"] = FixtureDenseEncoder(settings.embedding_dim, fp.dense)
+    elif settings.embedding_backend == "openai_compatible":
+        embedding_base_url = settings.embedding_base_url or settings.llm_base_url
+        embedding_api_key = settings.embedding_api_key or settings.llm_api_key
+        if not embedding_base_url or not settings.dense_model_id:
+            raise ValueError(
+                "EMBEDDING_BASE_URL (or LLM_BASE_URL) and DENSE_MODEL_ID must be set for the openai_compatible embedding backend"
+            )
+        components["dense"] = OpenAICompatibleDenseEncoder(
+            base_url=embedding_base_url,
+            api_key=embedding_api_key,
+            model_id=settings.dense_model_id,
+            model_fp=fp.dense,
+            dimensions=settings.embedding_dimensions,
+            query_instruction=settings.embedding_query_instruction,
+        )
     else:
         components["dense"] = FlagEmbeddingDenseEncoder(settings.dense_model_id, fp.dense)
 
@@ -63,6 +79,19 @@ def build_registry(
 
     if settings.rerank_backend == "fixture":
         components["reranker"] = FixtureReranker(fp.rerank)
+    elif settings.rerank_backend == "openai_compatible":
+        rerank_base_url = settings.rerank_base_url or settings.llm_base_url
+        rerank_api_key = settings.rerank_api_key or settings.llm_api_key
+        if not rerank_base_url or not settings.reranker_model_id:
+            raise ValueError(
+                "RERANK_BASE_URL (or LLM_BASE_URL) and RERANKER_MODEL_ID must be set for the openai_compatible rerank backend"
+            )
+        components["reranker"] = OpenAICompatibleReranker(
+            base_url=rerank_base_url,
+            api_key=rerank_api_key,
+            model_id=settings.reranker_model_id,
+            model_fp=fp.rerank,
+        )
     else:
         components["reranker"] = FlagEmbeddingReranker(settings.reranker_model_id, fp.rerank)
 

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from uuid import UUID
 
-from rag.config import get_settings
+from rag.config import compute_fingerprints, get_settings
 from rag.fixtures import SEED_ORDER, SPECS_BY_NAME, write_fixtures
 from rag.ingestion.indexer import run_ingestion_job
 from rag.ingestion.service import admit_upload
@@ -30,6 +30,7 @@ def seed(
     bootstrap_runtime(runtime)
 
     include_scan = settings.ocr_enabled if include_scan is None else include_scan
+    fingerprints = compute_fingerprints(settings)
     summary: dict = {"documents": [], "processed": 0, "skipped_existing": 0, "failed": 0}
     tenant_id = settings.demo_tenant_id
 
@@ -47,7 +48,17 @@ def seed(
                 existing = None
                 for version in versions:
                     blob = repo.get_blob(session, tenant_id, version.blob_id)
-                    if blob is not None and blob.sha256 == valid.sha256 and version.status in ("READY", "SUPERSEDED"):
+                    same_pipeline = (
+                        version.parser_fp == fingerprints.parser
+                        and version.chunker_fp == fingerprints.chunker
+                        and version.index_fp == fingerprints.index
+                    )
+                    if (
+                        blob is not None
+                        and blob.sha256 == valid.sha256
+                        and version.status in ("READY", "SUPERSEDED")
+                        and same_pipeline
+                    ):
                         existing = version
                         break
                 if existing is not None:

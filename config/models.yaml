@@ -36,6 +36,19 @@ backends:
     llm_vlm:
       adapter: OpenAICompatibleProvider
       notes: Configure LLM_BASE_URL/LLM_MODEL and VLM_BASE_URL/VLM_MODEL; no vendor lock-in; untested against real endpoints here.
+    openrouter_http:
+      embeddings:
+        adapter: OpenAICompatibleDenseEncoder
+        endpoint: "POST {EMBEDDING_BASE_URL}/embeddings (OpenRouter: https://openrouter.ai/api/v1/embeddings)"
+        model_id: qwen/qwen3-embedding-8b
+        notes: 4096-d default (dimension probed automatically); OpenAI-compatible request schema; unit-tested with mock transport, not live-validated here.
+      rerank:
+        adapter: OpenAICompatibleReranker
+        endpoint: "POST {RERANK_BASE_URL}/rerank (OpenRouter: https://openrouter.ai/api/v1/rerank)"
+        model_id: qwen/qwen3-reranker-8b
+        notes: Request {model, query, documents, top_n}; response results[{index, relevance_score}]; unit-tested with mock transport, not live-validated here.
+      chat_suggestion: qwen/qwen3-30b-a3b-instruct-2507 (structured_outputs advertised in OpenRouter catalog)
+      vlm_suggestion: qwen/qwen3-vl-8b-instruct (image input + structured_outputs advertised)
 infrastructure:
   - postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
   - qdrant@sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439 (v1.20.4)

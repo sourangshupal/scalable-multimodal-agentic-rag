@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import math
 import re
+import time
 from collections import Counter
 
+import httpx
 import numpy as np
 
 from rag.domain.ports import SparseVec
@@ -107,6 +109,109 @@ class FlagEmbeddingDenseEncoder:
 
     def encode_query(self, text: str) -> list[float]:
         return self._encode_documents([text])[0]
+
+
+class _TransientEmbeddingError(Exception):
+    pass
+
+
+class OpenAICompatibleDenseEncoder:
+    """HTTP embeddings adapter for OpenAI-compatible `/embeddings` endpoints (e.g. OpenRouter).
+
+    Tested against the OpenRouter schema (`POST /api/v1/embeddings`, body `model`, `input`,
+    `encoding_format`, optional `dimensions`). Works with `qwen/qwen3-embedding-8b` (4096-d default).
+    Dimension is probed once from a real response unless explicitly configured via `dimensions`.
+    """
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model_id: str,
+        model_fp: str,
+        dimensions: int | None = None,
+        query_instruction: str = "",
+        timeout_seconds: float = 30.0,
+        max_retries: int = 3,
+        client: httpx.Client | None = None,
+    ) -> None:
+        if not base_url:
+            raise ValueError("base_url is required for the openai_compatible embedding backend")
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.model_id = model_id
+        self.model_fp = model_fp
+        self._dimensions = dimensions
+        self._query_instruction = query_instruction or ""
+        self.timeout_seconds = timeout_seconds
+        self.max_retries = max_retries
+        self._client = client or httpx.Client(timeout=timeout_seconds)
+        self._dimension: int | None = dimensions
+
+    @property
+    def dimension(self) -> int:
+        if self._dimension is None:
+            vector = self._request(["dimension probe"])[0]
+            self._dimension = len(vector)
+        return self._dimension
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    def _request(self, texts: list[str]) -> list[list[float]]:
+        payload: dict[str, object] = {
+            "model": self.model_id,
+            "input": texts,
+            "encoding_format": "float",
+        }
+        if self._dimensions is not None:
+            payload["dimensions"] = self._dimensions
+        last_error: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                response = self._client.post(f"{self.base_url}/embeddings", headers=self._headers(), json=payload)
+                if response.status_code == 429 or response.status_code >= 500:
+                    raise _TransientEmbeddingError(f"transient HTTP {response.status_code}")
+                if response.status_code >= 400:
+                    raise RuntimeError(f"embedding provider HTTP {response.status_code}: {response.text[:160]}")
+                body = response.json()
+                items = sorted(body.get("data") or [], key=lambda item: int(item.get("index", 0)))
+                vectors = [[float(value) for value in item["embedding"]] for item in items]
+                if len(vectors) != len(texts):
+                    raise RuntimeError(f"embedding provider returned {len(vectors)} vectors for {len(texts)} inputs")
+                if not vectors or any(not vector for vector in vectors):
+                    raise RuntimeError("embedding provider returned an empty vector")
+                if any(len(vector) != len(vectors[0]) for vector in vectors):
+                    raise RuntimeError("embedding provider returned inconsistent vector sizes")
+                if self._dimension is not None and len(vectors[0]) != self._dimension:
+                    raise RuntimeError(
+                        f"embedding dimension mismatch: expected {self._dimension}, got {len(vectors[0])}"
+                    )
+                if self._dimension is None:
+                    self._dimension = len(vectors[0])
+                return vectors
+            except Exception as exc:  # noqa: BLE001 - provider errors are normalised below
+                last_error = exc
+                if not isinstance(exc, _TransientEmbeddingError):
+                    break
+                if attempt < self.max_retries:
+                    time.sleep(min(4.0, 0.5 * (2**attempt)))
+        raise RuntimeError(
+            f"embedding provider failed: {type(last_error).__name__}: {str(last_error)[:180]}"
+        ) from last_error
+
+    def encode_documents(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        return self._request(texts)
+
+    def encode_query(self, text: str) -> list[float]:
+        query = f"{self._query_instruction}{text}" if self._query_instruction else text
+        return self._request([query])[0]
 
 
 class FastEmbedSparseEncoder:

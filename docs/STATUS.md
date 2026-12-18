@@ -36,7 +36,7 @@ Note: `completion_rate` in the report counts completed/partial/degraded; explici
 
 ## Unresolved risks and gaps
 
-- Real model adapters (`FlagEmbedding`, `fastembed`, `ColPali`, OpenAI-compatible LLM/VLM) are implemented behind ports but **not validated against live checkpoints/endpoints**; real-model smoke tests are not run in this offline environment. No model downloads on live API requests — use `make models`.
+- Real model adapters (`FlagEmbedding`, `fastembed`, `ColPali`, OpenAI-compatible LLM/VLM) are implemented behind ports but **not validated against live checkpoints/endpoints**; real-model smoke tests are not run in this offline environment. No model downloads on live API requests — use `make models`. Added HTTP adapters `OpenAICompatibleDenseEncoder` (`POST /embeddings`) and `OpenAICompatibleReranker` (`POST /rerank`) for OpenRouter-style endpoints (e.g. `qwen/qwen3-embedding-8b`, `qwen/qwen3-reranker-8b`), covered by mock-transport unit tests; they are still unvalidated against live OpenRouter in this session.
 - Row-level security and least-privilege runtime DB role enforcement at query level are not enabled (compose creates `rag_app`/`rag_migrator` roles and default grants; application-layer tenant checks + composite FKs + cross-tenant tests are in place).
 - MinIO official Docker Hub image was removed; `bitnamilegacy/minio@sha256:451f…` is pinned for local demo (ADR 0004).
 - Neo4j/GraphRAG, MCP tools, connectors, multi-agent, persistent user memory, distributed deployment are out of scope for this pass.

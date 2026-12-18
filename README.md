@@ -147,7 +147,50 @@ Copy `.env.example` → `.env`. Key knobs:
 **Backends at a glance:**
 
 - 🧪 **Fixture (default, offline):** deterministic hashed bag-of-features dense vectors, token-hash sparse vectors, stopword-aware lexical reranker, extractive claim synthesis, image-honest VLM stub. For tests/demos/plumbing — **not semantic quality**.
-- 🧠 **Real (config-selected, untested against live weights here):** `EMBEDDING_BACKEND=flagembedding` (BGE-M3), `SPARSE_BACKEND=fastembed` (`Qdrant/bm25`), `RERANK_BACKEND=flagembedding`, `LLM_BACKEND=openai_compatible` (works with any `/chat/completions` endpoint, e.g. OpenRouter/vLLM), `VLM_BACKEND=openai_compatible`, `VISUAL_BACKEND=colpali` + `VISUAL_ENABLED=true` (heavy; GPU/remote recommended). Model manifest: [`config/models.yaml`](config/models.yaml).
+- 🧠 **Real (config-selected, untested against live weights here):** `EMBEDDING_BACKEND=flagembedding` (BGE-M3) **or `openai_compatible`** (any OpenAI-compatible `/embeddings` endpoint, e.g. OpenRouter `qwen/qwen3-embedding-8b`), `SPARSE_BACKEND=fastembed` (`Qdrant/bm25`), `RERANK_BACKEND=flagembedding` **or `openai_compatible`** (OpenRouter `/rerank`, e.g. `qwen/qwen3-reranker-8b`), `LLM_BACKEND=openai_compatible` (works with any `/chat/completions` endpoint, e.g. OpenRouter/vLLM), `VLM_BACKEND=openai_compatible`, `VISUAL_BACKEND=colpali` + `VISUAL_ENABLED=true` (heavy; GPU/remote recommended). Model manifest: [`config/models.yaml`](config/models.yaml).
+
+#### 🌐 Remote embeddings / rerank via OpenRouter (or any compatible endpoint)
+
+OpenRouter exposes `POST https://openrouter.ai/api/v1/embeddings` (OpenAI-compatible) and `POST https://openrouter.ai/api/v1/rerank`. A single OpenRouter key works for all three adapters (embedding/rerank base URL/key fall back to `LLM_BASE_URL`/`LLM_API_KEY` when left empty). Example `.env`:
+
+```dotenv
+# Chat + VLM
+LLM_BACKEND=openai_compatible
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=sk-or-v1-...
+LLM_MODEL=qwen/qwen3-30b-a3b-instruct-2507   # or another model with structured output support
+VLM_BACKEND=openai_compatible
+VLM_BASE_URL=https://openrouter.ai/api/v1
+VLM_API_KEY=sk-or-v1-...
+VLM_MODEL=qwen/qwen3-vl-8b-instruct
+
+# Embeddings (Qwen3-Embedding-8B, 4096-d default; dimension is probed automatically)
+EMBEDDING_BACKEND=openai_compatible
+DENSE_MODEL_ID=qwen/qwen3-embedding-8b
+# EMBEDDING_BASE_URL= / EMBEDDING_API_KEY= (optional; fall back to LLM_* )
+# EMBEDDING_DIMENSIONS=            (optional; only if provider honors `dimensions`)
+# EMBEDDING_QUERY_INSTRUCTION=     (optional query-only prefix)
+
+# Reranker (Qwen3-Reranker-8B via POST /rerank)
+RERANK_BACKEND=openai_compatible
+RERANKER_MODEL_ID=qwen/qwen3-reranker-8b
+# RERANK_BASE_URL= / RERANK_API_KEY= (optional; fall back to LLM_* )
+
+# Keep sparse local/fixture, and use a fresh collection because the dense dimension changes 384 → 4096
+SPARSE_BACKEND=fixture
+TEXT_COLLECTION=rag_text_g2
+```
+
+Then recreate the local dev state so the new 4096-d collection and embeddings are used:
+
+```bash
+make reset-dev        # guarded local-only wipe (DB rows, Qdrant collections, MinIO objects, Redis cache/LSH)
+make migrate-local    # probes Qwen3-Embedding-8B dimension and creates TEXT_COLLECTION
+make seed             # re-ingests the synthetic corpus using OpenRouter embeddings/rerank
+make demo             # or make eval
+```
+
+`make reset-dev` refuses to run when `APP_ENV=production`, and only targets configured + legacy `rag_text_g1`/`rag_visual_g1` collections. Existing fixture corpus state must be cleared because a 384-dim Qdrant collection cannot hold 4096-dim vectors.
 
 ## 🎬 Demo & Evaluation
 

@@ -35,6 +35,14 @@ class Settings(BaseSettings):
     vlm_base_url: str = ""
     vlm_api_key: str = ""
     vlm_model: str = ""
+    # Remote embedding / rerank endpoints (OpenAI-compatible /embeddings and /rerank).
+    # Empty base URL / key fall back to LLM_BASE_URL / LLM_API_KEY (e.g. a single OpenRouter key).
+    embedding_base_url: str = ""
+    embedding_api_key: str = ""
+    embedding_dimensions: int | None = None
+    embedding_query_instruction: str = ""
+    rerank_base_url: str = ""
+    rerank_api_key: str = ""
 
     dense_model_id: str = "BAAI/bge-m3"
     sparse_model_id: str = ""
@@ -55,9 +63,9 @@ class Settings(BaseSettings):
     max_tool_calls: int = 10
     query_deadline_seconds: float = 60.0
 
-    embedding_backend: Literal["fixture", "flagembedding"] = "fixture"
+    embedding_backend: Literal["fixture", "flagembedding", "openai_compatible"] = "fixture"
     sparse_backend: Literal["fixture", "fastembed"] = "fixture"
-    rerank_backend: Literal["fixture", "flagembedding"] = "fixture"
+    rerank_backend: Literal["fixture", "flagembedding", "openai_compatible"] = "fixture"
     llm_backend: Literal["fixture", "openai_compatible"] = "fixture"
     vlm_backend: Literal["fixture", "openai_compatible"] = "fixture"
     visual_backend: Literal["fixture", "colpali"] = "fixture"
@@ -182,6 +190,11 @@ def compute_fingerprints(settings: Settings) -> Fingerprints:
     }
     if settings.embedding_backend == "fixture":
         dense_identity["dim"] = settings.embedding_dim
+    elif settings.embedding_backend == "openai_compatible":
+        if settings.embedding_dimensions is not None:
+            dense_identity["dimensions"] = settings.embedding_dimensions
+        if settings.embedding_query_instruction:
+            dense_identity["query_instruction"] = settings.embedding_query_instruction
 
     sparse_identity: dict[str, Any] = {
         "kind": "sparse",

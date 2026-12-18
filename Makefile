@@ -15,7 +15,7 @@ HOST_LOCAL_ENV = \
 	MINIO_BUCKET=rag-private \
 	DEMO_TOKEN=demo-token-local-dev
 
-.PHONY: bootstrap up infra migrate migrate-local models seed test integration unit lint typecheck eval demo reconcile down wait-infra
+.PHONY: bootstrap up infra migrate migrate-local models seed reset-dev test integration unit lint typecheck eval demo reconcile down wait-infra
 
 bootstrap:
 	@command -v $(UV) >/dev/null || (echo "uv is required: https://docs.astral.sh/uv/" && exit 1)
@@ -36,10 +36,13 @@ migrate-local:
 	$(HOST_LOCAL_ENV) $(UV) run python -m rag.scripts.migrate
 
 models:
-	$(UV) run python -m rag.scripts.models_smoke --prewarm
+	$(HOST_LOCAL_ENV) $(UV) run python -m rag.scripts.models_smoke --prewarm
 
 seed:
 	$(HOST_LOCAL_ENV) $(UV) run python -m rag.scripts.seed
+
+reset-dev:
+	$(HOST_LOCAL_ENV) $(UV) run python -m rag.scripts.reset_dev --yes
 
 reconcile:
 	$(HOST_LOCAL_ENV) $(UV) run python -m rag.scripts.reconcile

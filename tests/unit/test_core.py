@@ -345,3 +345,130 @@ def test_metrics_registry_and_log_redaction():
     redacted = redact_processor(None, "info", event)
     assert redacted["api_key"] == "***"
     assert "***" in redacted["note"] and "abc.def" not in redacted["note"]
+
+
+def test_openai_compatible_embedding_and_rerank_adapters():
+    import httpx
+
+    from rag.models.embeddings import OpenAICompatibleDenseEncoder
+    from rag.models.rerank import OpenAICompatibleReranker
+
+    calls: list[tuple[str, str | None, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append((str(request.url), request.headers.get("authorization"), body))
+        if request.url.path.endswith("/embeddings"):
+            inputs = body["input"]
+            dim = int(body.get("dimensions", 3))
+            embedding = [round(0.1 * (j + 1), 1) for j in range(dim)]
+            return httpx.Response(
+                200,
+                json={
+                    "data": [{"index": i, "embedding": list(embedding)} for i in range(len(inputs))],
+                    "model": body["model"],
+                },
+            )
+        if request.url.path.endswith("/rerank"):
+            count = len(body["documents"])
+            return httpx.Response(
+                200,
+                json={
+                    "id": "gen-test",
+                    "model": body["model"],
+                    "results": [
+                        {"index": i, "relevance_score": float(count - i) / 10.0, "document": {"text": body["documents"][i]}}
+                        for i in range(count)
+                    ],
+                },
+            )
+        return httpx.Response(404)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    encoder = OpenAICompatibleDenseEncoder(
+        base_url="https://openrouter.ai/api/v1",
+        api_key="sk-or-test",
+        model_id="qwen/qwen3-embedding-8b",
+        model_fp="fp-embed",
+        client=client,
+    )
+    assert encoder.dimension == 3
+    assert encoder.encode_documents(["alpha", "beta"]) == [[0.1, 0.2, 0.3], [0.1, 0.2, 0.3]]
+    assert encoder.encode_query("question") == [0.1, 0.2, 0.3]
+    url, auth, body = calls[0]
+    assert url == "https://openrouter.ai/api/v1/embeddings"
+    assert auth == "Bearer sk-or-test"
+    assert body["model"] == "qwen/qwen3-embedding-8b"
+    assert body["encoding_format"] == "float" and "dimensions" not in body
+
+    instructed = OpenAICompatibleDenseEncoder(
+        base_url="https://example.test/api/v1/",
+        api_key="sk-other",
+        model_id="qwen/qwen3-embedding-8b",
+        model_fp="fp-embed-2",
+        dimensions=4,
+        query_instruction="query: ",
+        client=client,
+    )
+    calls.clear()
+    instructed.encode_query("hello")
+    _, _, body = calls[-1]
+    assert body["input"] == ["query: hello"] and body["dimensions"] == 4 and body["model"] == "qwen/qwen3-embedding-8b"
+
+    reranker = OpenAICompatibleReranker(
+        base_url="https://openrouter.ai/api/v1",
+        api_key="sk-or-test",
+        model_id="qwen/qwen3-reranker-8b",
+        model_fp="fp-rerank",
+        client=client,
+    )
+    scores = reranker.rerank("query", ["doc a", "doc b"])
+    assert scores == [0.2, 0.1]
+    rurl, rauth, rbody = calls[-1]
+    assert rurl == "https://openrouter.ai/api/v1/rerank" and rauth == "Bearer sk-or-test"
+    assert rbody["model"] == "qwen/qwen3-reranker-8b" and rbody["query"] == "query"
+    assert rbody["documents"] == ["doc a", "doc b"] and rbody["top_n"] == 2
+    client.close()
+
+
+def test_registry_selects_openai_compatible_embedding_and_rerank_backends():
+    from rag.config import compute_fingerprints
+    from rag.models.embeddings import OpenAICompatibleDenseEncoder
+    from rag.models.registry import build_registry
+    from rag.models.rerank import OpenAICompatibleReranker
+
+    settings = _settings(
+        embedding_backend="openai_compatible",
+        rerank_backend="openai_compatible",
+        llm_base_url="https://openrouter.ai/api/v1",
+        llm_api_key="sk-or-test",
+        dense_model_id="qwen/qwen3-embedding-8b",
+        reranker_model_id="qwen/qwen3-reranker-8b",
+    )
+    registry = build_registry(settings)
+    assert isinstance(registry.dense, OpenAICompatibleDenseEncoder)
+    assert isinstance(registry.reranker, OpenAICompatibleReranker)
+    assert registry.dense.base_url == "https://openrouter.ai/api/v1"
+    assert registry.dense.api_key == "sk-or-test"
+    assert registry.dense.model_id == "qwen/qwen3-embedding-8b"
+    assert registry.reranker.model_id == "qwen/qwen3-reranker-8b"
+    base_fp = compute_fingerprints(_settings())
+    remote_fp = compute_fingerprints(settings)
+    assert remote_fp.dense != base_fp.dense and remote_fp.rerank != base_fp.rerank
+    assert remote_fp.index != base_fp.index
+    # explicit embedding/rerank endpoints override the LLM fallback
+    explicit = _settings(
+        embedding_backend="openai_compatible",
+        rerank_backend="openai_compatible",
+        embedding_base_url="https://embed.example/v1",
+        embedding_api_key="embed-key",
+        rerank_base_url="https://rerank.example/v1",
+        rerank_api_key="rerank-key",
+        dense_model_id="qwen/qwen3-embedding-8b",
+        reranker_model_id="qwen/qwen3-reranker-8b",
+    )
+    explicit_registry = build_registry(explicit)
+    assert explicit_registry.dense.base_url == "https://embed.example/v1"
+    assert explicit_registry.dense.api_key == "embed-key"
+    assert explicit_registry.reranker.base_url == "https://rerank.example/v1"
+    assert explicit_registry.reranker.api_key == "rerank-key"
