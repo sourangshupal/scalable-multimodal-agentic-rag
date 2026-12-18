@@ -15,7 +15,7 @@ HOST_LOCAL_ENV = \
 	MINIO_BUCKET=rag-private \
 	DEMO_TOKEN=demo-token-local-dev
 
-.PHONY: bootstrap up infra migrate migrate-local models seed reset-dev test integration unit lint typecheck eval demo reconcile down wait-infra
+.PHONY: bootstrap up infra migrate migrate-local models seed reset-dev test integration unit lint typecheck eval demo reconcile down wait-infra api worker dispatcher ui
 
 bootstrap:
 	@command -v $(UV) >/dev/null || (echo "uv is required: https://docs.astral.sh/uv/" && exit 1)
@@ -71,3 +71,16 @@ demo:
 
 down:
 	$(COMPOSE) down
+
+# Local development processes (run each in its own terminal; uses host localhost infra and .env model settings).
+api:
+	$(HOST_LOCAL_ENV) $(UV) run uvicorn rag.api.app:app --host 127.0.0.1 --port 8000
+
+worker:
+	$(HOST_LOCAL_ENV) $(UV) run celery -A rag.workers.celery_app.celery_app worker --loglevel=INFO --queues=ingestion_text,ingestion_visual --concurrency=2
+
+dispatcher:
+	$(HOST_LOCAL_ENV) $(UV) run python -m rag.workers.dispatcher
+
+ui:
+	API_BASE_URL=http://127.0.0.1:8000 $(UV) run streamlit run ui/streamlit_app.py --server.port 8501 --server.address 127.0.0.1
