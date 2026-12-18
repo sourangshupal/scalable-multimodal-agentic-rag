@@ -34,16 +34,37 @@ def _error_text(response: httpx.Response) -> str:
         return f"HTTP {response.status_code}: {response.text[:200]}"
 
 
+def _offline(exc: Exception) -> httpx.Response:
+    return httpx.Response(
+        503,
+        json={"error": {"code": "API_UNAVAILABLE", "message": f"Cannot reach API at {API_BASE}: {type(exc).__name__}"}},
+    )
+
+
 def _api_get(path: str, **kwargs: Any) -> httpx.Response:
-    return httpx.get(f"{API_BASE}{path}", headers=_headers(), timeout=kwargs.pop("timeout", 30), **kwargs)
+    try:
+        return httpx.get(f"{API_BASE}{path}", headers=_headers(), timeout=kwargs.pop("timeout", 30), **kwargs)
+    except httpx.HTTPError as exc:
+        return _offline(exc)
 
 
 def _api_post(path: str, **kwargs: Any) -> httpx.Response:
-    return httpx.post(f"{API_BASE}{path}", headers={**_headers(), **kwargs.pop("headers", {})}, timeout=kwargs.pop("timeout", 90), **kwargs)
+    try:
+        return httpx.post(
+            f"{API_BASE}{path}",
+            headers={**_headers(), **kwargs.pop("headers", {})},
+            timeout=kwargs.pop("timeout", 90),
+            **kwargs,
+        )
+    except httpx.HTTPError as exc:
+        return _offline(exc)
 
 
 def _api_delete(path: str) -> httpx.Response:
-    return httpx.delete(f"{API_BASE}{path}", headers=_headers(), timeout=30)
+    try:
+        return httpx.delete(f"{API_BASE}{path}", headers=_headers(), timeout=30)
+    except httpx.HTTPError as exc:
+        return _offline(exc)
 
 
 def _documents() -> list[dict[str, Any]]:
