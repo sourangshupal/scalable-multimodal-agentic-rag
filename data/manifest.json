@@ -1,0 +1,167 @@
+{
+  "schema": "corpus-manifest-v1",
+  "notes": "Synthetic fixtures are clearly labeled demonstration data. Real public reports listed separately are not included.",
+  "synthetic_fixtures": [
+    {
+      "name": "policy_v1",
+      "file": "policy-v1.pdf",
+      "source_key": "synthetic-policy",
+      "title": "Synthetic Policy (Synthetic Demo)",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-01-01",
+      "category": "policy",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "292e6fd272574112ef8ca1653b7a4079171c190e8d4946da4145b792d400b0be",
+      "description": "Synthetic policy revision 1 with a 30-day notice period."
+    },
+    {
+      "name": "policy_v2",
+      "file": "policy-v2.pdf",
+      "source_key": "synthetic-policy",
+      "title": "Synthetic Policy (Synthetic Demo)",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-02-01",
+      "category": "policy",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "47b92af6e0120b43a605bd3824e0f1256f30ddd5b57c07adb6ebdbcf2cbefdb7",
+      "description": "Synthetic policy revision 2 with a controlled 45-day notice change."
+    },
+    {
+      "name": "financials",
+      "file": "financials.pdf",
+      "source_key": "synthetic-financials",
+      "title": "Synthetic Annual Report FY2023-FY2024",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-03-01",
+      "category": "financials",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "0d386bb855707244204bb76764c043948085defc2494cf4f12cea88f40fd522e",
+      "description": "Synthetic financial report with a two-year comparison table."
+    },
+    {
+      "name": "table_units",
+      "file": "table-units.pdf",
+      "source_key": "synthetic-battery-data",
+      "title": "Synthetic Battery Data",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-03-15",
+      "category": "table",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "ad70934eb6e3db56575a24a4071f9b56fc877f8ede29c7db22a57db7355d96a2",
+      "description": "Synthetic table with incompatible units (kWh vs kJ)."
+    },
+    {
+      "name": "chart_only",
+      "file": "chart-only.pdf",
+      "source_key": "synthetic-chart",
+      "title": "Synthetic Active Users Chart",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-04-01",
+      "category": "chart",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "914bcf8e64639f317e02aec427e81de6603676db896bc5bea9562360ff33f562",
+      "description": "Image-only chart fixture; Q4 2024 active users = 260 (hand-verified)."
+    },
+    {
+      "name": "scanned_archive",
+      "file": "scanned-archive.pdf",
+      "source_key": "synthetic-scan",
+      "title": "Synthetic Archived Notice Scan",
+      "mime_type": "application/pdf",
+      "publication_date": "2022-05-01",
+      "category": "scan",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "42c4633d476fd6d7aa4c7d82d25328ca7f0d7ce5979c4ab76e8c4634e025f8cc",
+      "description": "Image-only scan fixture for OCR (quarterly audit scheduled for week 12)."
+    },
+    {
+      "name": "malicious_html",
+      "file": "malicious-notice.html",
+      "source_key": "synthetic-malicious-notice",
+      "title": "Synthetic Notice (with embedded adversarial instructions)",
+      "mime_type": "text/html",
+      "publication_date": "2024-05-01",
+      "category": "adversarial",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "a5cfaf9a7bcb51720be3628094acc725bce918291cce7cb70b5897d9b7a4139f",
+      "description": "Document containing prompt-injection instructions; factual audit date is March."
+    },
+    {
+      "name": "faq_html",
+      "file": "faq.html",
+      "source_key": "synthetic-faq",
+      "title": "Synthetic FAQ",
+      "mime_type": "text/html",
+      "publication_date": "2024-06-01",
+      "category": "faq",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "687d75b3e8dcc0832d523a36a16aa1de8b673ef955c156caa56deb64ee3b9bad",
+      "description": ""
+    },
+    {
+      "name": "handbook_docx",
+      "file": "handbook.docx",
+      "source_key": "synthetic-handbook",
+      "title": "Onboarding Handbook (Synthetic)",
+      "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "publication_date": "2024-06-15",
+      "category": "docx",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "1670e2bf0958f177851eedd7703c111b1ac3381dcf6ebeb880421ee4a89867e6",
+      "description": ""
+    },
+    {
+      "name": "deck_pptx",
+      "file": "deck.pptx",
+      "source_key": "synthetic-roadmap-deck",
+      "title": "Q3 Roadmap (Synthetic Deck)",
+      "mime_type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "publication_date": "2024-07-01",
+      "category": "pptx",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "0f19839f51e855367e61d465c194ead7322e50d5f5ff7cf736e299198cb5bbe2",
+      "description": ""
+    },
+    {
+      "name": "malformed_pdf",
+      "file": "malformed.pdf",
+      "source_key": "synthetic-malformed",
+      "title": "Malformed PDF fixture",
+      "mime_type": "application/pdf",
+      "publication_date": "2024-01-01",
+      "category": "malformed",
+      "synthetic": true,
+      "license": "Synthetic fixture generated for this repository; not an official publication.",
+      "sha256": "11303509b06e03685d56d4b2916f34a170d138251faf1e698a8b1b15e42cef6b",
+      "description": "Invalid PDF rejected during upload validation."
+    }
+  ],
+  "public_sources": [
+    {
+      "name": "Microsoft FY2024 Annual Report",
+      "origin_url": "https://www.microsoft.com/investor/reports/ar24/index.html",
+      "publication_date": "2024-07-30",
+      "license": "Public company filing; attribution required; not bundled in this repository.",
+      "included": false,
+      "notes": "Optional real-corpus document. Download manually and register through POST /api/v1/documents."
+    },
+    {
+      "name": "Alphabet FY2023 Annual Report",
+      "origin_url": "https://abc.xyz/assets/investor/static/pdf/2023_alphabet_annual_report.pdf",
+      "publication_date": "2024-02-01",
+      "license": "Public company filing; attribution required; not bundled in this repository.",
+      "included": false,
+      "notes": "Optional real-corpus document. Download manually and register through POST /api/v1/documents."
+    }
+  ]
+}

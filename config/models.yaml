@@ -1,0 +1,48 @@
+# Model and toolchain manifest (resolved versions live in uv.lock).
+# Real backends are opt-in; fixture backends are deterministic offline stand-ins for local development and tests.
+schema: model-manifest-v1
+runtime:
+  python: "3.13"
+  package_manager: uv
+backends:
+  fixture:
+    description: Deterministic hash-based/token-overlap stand-ins for offline testing; not semantic quality benchmarks.
+    dense: fixture-hash-bag-v2
+    sparse: fixture-token-sparse-v2
+    rerank: fixture-overlap-v3
+    visual: fixture-page-v1
+    llm: fixture-extractive-v1
+    vlm: fixture-image-qa-v1
+  real:
+    dense:
+      adapter: FlagEmbeddingDenseEncoder
+      model_id: BAAI/bge-m3
+      extra: models
+      notes: Requires FlagEmbedding installed and model prewarmed with `make models`; license per upstream.
+    sparse:
+      adapter: FastEmbedSparseEncoder
+      model_id: Qdrant/bm25
+      extra: models
+      notes: Requires fastembed installed; BM25 vocabulary/index semantics must match the indexed collection.
+    rerank:
+      adapter: FlagEmbeddingReranker
+      model_id: BAAI/bge-reranker-v2-m3
+      extra: models
+    visual:
+      adapter: ColPaliVisualEncoder
+      model_id: vidore/colpali-v1.3-hf (set VISUAL_MODEL_ID)
+      extra: visual
+      notes: Requires torch + colpali-engine; GPU profile recommended; adapter validated for imports, not for real weights in M0.
+    llm_vlm:
+      adapter: OpenAICompatibleProvider
+      notes: Configure LLM_BASE_URL/LLM_MODEL and VLM_BASE_URL/VLM_MODEL; no vendor lock-in; untested against real endpoints here.
+infrastructure:
+  - postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+  - qdrant@sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439 (v1.20.4)
+  - bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c (MinIO 2025.5.24; Docker Hub minio/minio repository unavailable in M0)
+  - redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2 (8.12.2)
+  - neo4j@sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f (optional graph profile)
+chunking:
+  tokenizer_model: BAAI/bge-m3 (HuggingFace tokenizer via Docling HybridChunker)
+  max_tokens: 512
+  fallback: CHUNKER_BACKEND=deterministic (no tokenizer download)

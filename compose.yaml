@@ -1,0 +1,282 @@
+name: scalable-agentic-rag
+
+x-app-env: &app-env
+  APP_ENV: ${APP_ENV:-local}
+  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://rag_app:rag_local_dev@postgres:5432/rag}
+  MIGRATOR_DATABASE_URL: ${MIGRATOR_DATABASE_URL:-postgresql+psycopg://rag_migrator:rag_local_dev@postgres:5432/rag}
+  REDIS_BROKER_URL: ${REDIS_BROKER_URL:-redis://redis-broker:6379/0}
+  REDIS_CACHE_URL: ${REDIS_CACHE_URL:-redis://redis-cache:6379/0}
+  REDIS_LSH_URL: ${REDIS_LSH_URL:-redis://redis-cache:6379/1}
+  QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+  QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+  MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+  MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-rag_minio_dev}
+  MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-rag_minio_dev_secret}
+  MINIO_BUCKET: ${MINIO_BUCKET:-rag-private}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_MODEL: ${LLM_MODEL:-}
+  VLM_BASE_URL: ${VLM_BASE_URL:-}
+  VLM_API_KEY: ${VLM_API_KEY:-}
+  VLM_MODEL: ${VLM_MODEL:-}
+  DENSE_MODEL_ID: ${DENSE_MODEL_ID:-BAAI/bge-m3}
+  SPARSE_MODEL_ID: ${SPARSE_MODEL_ID:-}
+  RERANKER_MODEL_ID: ${RERANKER_MODEL_ID:-BAAI/bge-reranker-v2-m3}
+  VISUAL_MODEL_ID: ${VISUAL_MODEL_ID:-}
+  VISUAL_ENABLED: ${VISUAL_ENABLED:-false}
+  GRAPH_ENABLED: ${GRAPH_ENABLED:-false}
+  LANGFUSE_HOST: ${LANGFUSE_HOST:-}
+  LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+  LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+  TRACE_CONTENT: ${TRACE_CONTENT:-false}
+  MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-52428800}
+  MAX_PDF_PAGES: ${MAX_PDF_PAGES:-250}
+  MAX_AGENT_STEPS: ${MAX_AGENT_STEPS:-12}
+  MAX_RETRIEVAL_ROUNDS: ${MAX_RETRIEVAL_ROUNDS:-3}
+  MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-10}
+  QUERY_DEADLINE_SECONDS: ${QUERY_DEADLINE_SECONDS:-60}
+  DEMO_TOKEN: ${DEMO_TOKEN:-demo-token-local-dev}
+  DEMO_TENANT_ID: ${DEMO_TENANT_ID:-00000000-0000-0000-0000-000000000001}
+  DEMO_PRINCIPAL_SUBJECT: ${DEMO_PRINCIPAL_SUBJECT:-demo-owner}
+  DEMO_PRINCIPAL_ROLE: ${DEMO_PRINCIPAL_ROLE:-owner}
+  EMBEDDING_BACKEND: ${EMBEDDING_BACKEND:-fixture}
+  SPARSE_BACKEND: ${SPARSE_BACKEND:-fixture}
+  RERANK_BACKEND: ${RERANK_BACKEND:-fixture}
+  LLM_BACKEND: ${LLM_BACKEND:-fixture}
+  VLM_BACKEND: ${VLM_BACKEND:-fixture}
+  VISUAL_BACKEND: ${VISUAL_BACKEND:-fixture}
+  CHUNKER_BACKEND: ${CHUNKER_BACKEND:-hybrid}
+  EMBEDDING_DIM: ${EMBEDDING_DIM:-384}
+  VISUAL_DIM: ${VISUAL_DIM:-64}
+  VISUAL_PATCHES_PER_PAGE: ${VISUAL_PATCHES_PER_PAGE:-8}
+  TEXT_COLLECTION: ${TEXT_COLLECTION:-rag_text_g1}
+  VISUAL_COLLECTION: ${VISUAL_COLLECTION:-rag_visual_g1}
+  CHUNK_MAX_TOKENS: ${CHUNK_MAX_TOKENS:-512}
+  MINHASH_NUM_PERM: ${MINHASH_NUM_PERM:-128}
+  MINHASH_THRESHOLD: ${MINHASH_THRESHOLD:-0.85}
+  MINHASH_SHINGLE_SIZE: ${MINHASH_SHINGLE_SIZE:-5}
+  MINHASH_SEED: ${MINHASH_SEED:-1}
+  EMBEDDING_BATCH_SIZE: ${EMBEDDING_BATCH_SIZE:-32}
+  OCR_ENABLED: ${OCR_ENABLED:-true}
+  RENDER_SCALE: ${RENDER_SCALE:-1.0}
+  RETRIEVAL_CANDIDATE_DEPTH: ${RETRIEVAL_CANDIDATE_DEPTH:-30}
+  RERANK_TOP_K: ${RERANK_TOP_K:-8}
+  PARENT_MAX_TOKENS: ${PARENT_MAX_TOKENS:-1200}
+  CONTEXT_TOKEN_BUDGET: ${CONTEXT_TOKEN_BUDGET:-6000}
+  MAX_OUTPUT_TOKENS: ${MAX_OUTPUT_TOKENS:-1200}
+  CELERY_RETRY_MAX: ${CELERY_RETRY_MAX:-3}
+  LEASE_SECONDS: ${LEASE_SECONDS:-120}
+  OUTBOX_LEASE_SECONDS: ${OUTBOX_LEASE_SECONDS:-60}
+  RETENTION_DAYS: ${RETENTION_DAYS:-7}
+  MAX_CONCURRENT_QUERIES: ${MAX_CONCURRENT_QUERIES:-8}
+  MAX_SUBQUESTIONS: ${MAX_SUBQUESTIONS:-4}
+  MAX_CONCURRENT_TOOLS: ${MAX_CONCURRENT_TOOLS:-3}
+  PYTHONUNBUFFERED: "1"
+
+services:
+  postgres:
+    image: postgres@sha256:af0fdbc877fc571fd90e131fc083cd84b6ab35e2123a34192592c016cffb8428
+    environment:
+      POSTGRES_USER: rag_migrator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag_local_dev}
+      POSTGRES_DB: rag
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag_migrator -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant@sha256:82ffd84c4e2fff9634e7d2ef1e48c17f397585e0f96e6d90362b95c89d8e6439
+    volumes:
+      - qdrantdata:/qdrant/storage
+    ports:
+      - "127.0.0.1:6333:6333"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333 && printf 'GET /readyz HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 64 <&3 | grep -q '200'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  minio:
+    image: bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-rag_minio_dev}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-rag_minio_dev_secret}
+    command: ["minio", "server", "/bitnami/minio/data", "--console-address", ":9001"]
+    volumes:
+      - miniodata:/bitnami/minio/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redis-broker:
+    image: redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisbroker:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  redis-cache:
+    image: redis@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - rediscache:/data
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    command: ["python", "-m", "rag.scripts.migrate"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      redis-broker:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - ./artifacts:/app/artifacts:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=2)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  dispatcher:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    command: ["python", "-m", "rag.workers.dispatcher"]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker-text:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    command:
+      [
+        "celery",
+        "-A",
+        "rag.workers.celery_app.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--concurrency=2",
+        "--queues=ingestion_text,ingestion_visual",
+      ]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A rag.workers.celery_app.celery_app inspect ping -t 3 -d celery@$$HOSTNAME | grep -q pong"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  worker-visual:
+    profiles: ["visual"]
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    command:
+      [
+        "celery",
+        "-A",
+        "rag.workers.celery_app.celery_app",
+        "worker",
+        "--loglevel=INFO",
+        "--concurrency=1",
+        "--queues=ingestion_visual",
+      ]
+    environment: *app-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  ui:
+    build:
+      context: .
+      dockerfile: docker/ui.Dockerfile
+    environment:
+      API_BASE_URL: http://api:8000
+      DEMO_TOKEN: ${DEMO_TOKEN:-demo-token-local-dev}
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8501:8501"
+    restart: unless-stopped
+
+  neo4j:
+    profiles: ["graph"]
+    image: neo4j@sha256:11840c0d05d796e092205eea604aec64d447e3f259fb7bde105d0adc14c8dd4f
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH:-neo4j/rag_local_dev}
+    volumes:
+      - neo4jdata:/data
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  qdrantdata:
+  miniodata:
+  redisbroker:
+  rediscache:
+  neo4jdata:
